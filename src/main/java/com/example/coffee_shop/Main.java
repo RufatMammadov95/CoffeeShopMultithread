@@ -1,18 +1,13 @@
 package com.example.coffee_shop;
 
-import com.example.coffee_shop.adapter.BankPaymentAdapter;
 import com.example.coffee_shop.adapter.CardPayment;
-import com.example.coffee_shop.adapter.LegacyBankPayment;
-import com.example.coffee_shop.adapter.PayPalPayment;
-import com.example.coffee_shop.adapter.Payment;
 import com.example.coffee_shop.decorator.Espresso;
-import com.example.coffee_shop.facade.CoffeeShopFacade;
-import com.example.coffee_shop.model.Status;
 import com.example.coffee_shop.observer.Customer;
 import com.example.coffee_shop.prototype.Order;
 import com.example.coffee_shop.singleton.CoffeeShop;
 import com.example.coffee_shop.strategy.GoldPricing;
 import com.example.coffee_shop.strategy.SilverPricing;
+import com.example.coffee_shop.thread.Barista;
 import com.example.coffee_shop.template.CappuccinoMaker;
 import com.example.coffee_shop.template.EspressoMaker;
 import com.example.coffee_shop.template.LatteMaker;
@@ -21,36 +16,31 @@ public class Main {
 
     public static void main(String[] args) {
 
-        // --- Singleton & Facade ---
-        CoffeeShopFacade facade = new CoffeeShopFacade();
+        CoffeeShop coffeeShop = CoffeeShop.getInstance();
+
+        // --- Start Barista Threads ---
+        Thread barista1 = new Thread(new Barista("Ronaldo", coffeeShop));
+        Thread barista2 = new Thread(new Barista("Messi", coffeeShop));
+        barista1.start();
+        barista2.start();
 
         // --- Customers with Pricing Strategy ---
-        Customer customer1 = new Customer("Rufat", new GoldPricing());
-        Customer customer2 = new Customer("Elvin", new SilverPricing());
+        Customer customer1 = new Customer("Mbappe", new GoldPricing(), coffeeShop, new Espresso(), 1);
+        Customer customer2 = new Customer("Yamal", new SilverPricing(), coffeeShop, new Espresso(), 2);
 
-        // --- Factory + Decorator + Strategy + Observer + Command + Adapter ---
-        // Order 1
-        facade.placeOrder(
-                "latte",         // Coffee Type
-                customer1,       // Customer
-                true,            // addMilk
-                true,            // addSugar
-                new PayPalPayment() // Payment
-        );
+        // --- Customer Threads placing orders concurrently ---
+        Thread customerThread1 = new Thread(customer1);
+        Thread customerThread2 = new Thread(customer2);
 
-        // Order 2
-        facade.placeOrder(
-                "cappuccino",
-                customer2,
-                true,
-                false,
-                new CardPayment()
-        );
+        customerThread1.start();
+        customerThread2.start();
 
         // --- Prototype Pattern ---
-        Order originalOrder = new Order(new Espresso(), customer1);
+        Order originalOrder = new Order(3, customer1, new Espresso());
         Order clonedOrder = originalOrder.cloneOrder();
-        clonedOrder.setStatus(Status.READY);
+  
+        clonedOrder.pay(new CardPayment());
+        coffeeShop.placeOrder(clonedOrder);
 
         // --- Template Method Pattern ---
         System.out.println("\n--- Template Method Test ---");
@@ -62,18 +52,5 @@ public class Main {
 
         CappuccinoMaker cappuccinoMaker = new CappuccinoMaker();
         cappuccinoMaker.prepareRecipe();
-
-        // --- Display all orders in CoffeeShop (Singleton) ---
-        System.out.println("\n--- All Orders in CoffeeShop ---");
-        for (Order order : CoffeeShop.getInstance().getOrders()) {
-        	System.out.println(order.getCustomer().getName() + " - " 
-        		    + order.getCoffee().getDescription() + " : $" 
-        		    + String.format("%.2f", order.getPrice()));
-        }
-
-        // --- Legacy Bank Adapter test ---
-        LegacyBankPayment legacyBank = new LegacyBankPayment();
-        Payment adapterPayment = new BankPaymentAdapter(legacyBank);
-        clonedOrder.pay(adapterPayment);
     }
 }
